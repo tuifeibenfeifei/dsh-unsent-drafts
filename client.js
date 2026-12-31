@@ -584,7 +584,12 @@ window.__ModuleLoader__.load({
     }
 
     function shortId(id) {
-      const s = String(id || '')
+      let s = String(id || '')
+      // sessionId 形如 session-1d3935bc-…：前 8 位全是 "session-" 前缀，
+      // 直接 slice(0,8) 会让每一行都显示「#session-」无法区分（截图实锤的 bug）。
+      // 剥掉已知前缀后再取 8 位。
+      const m = /^(?:session|conversation|conv)-/.exec(s)
+      if (m) s = s.slice(m[0].length)
       return s.length > 8 ? s.slice(0, 8) : s
     }
 
@@ -627,6 +632,25 @@ window.__ModuleLoader__.load({
         if (!ls) return false
         const entries = readBackup().filter(
           (e) => !(e.sessionId === sessionId && e.text === text),
+        )
+        ls.setItem(BACKUP_KEY, JSON.stringify({ version: 1, entries }))
+        return true
+      } catch {
+        return false
+      }
+    }
+
+    /**
+     * 批量删除备份：一次读一次写，删除所有命中 (sessionId, text) 对的条目。
+     * pairs: [{ sessionId, text }]。0 条命中也返回 true（无操作）。
+     */
+    function removeBackupEntries(pairs) {
+      try {
+        const ls = (typeof window !== 'undefined' && window.localStorage) || null
+        if (!ls || !Array.isArray(pairs) || pairs.length === 0) return false
+        const kill = new Set(pairs.map((p) => p.sessionId + '\u0000' + p.text))
+        const entries = readBackup().filter(
+          (e) => !kill.has(e.sessionId + '\u0000' + e.text),
         )
         ls.setItem(BACKUP_KEY, JSON.stringify({ version: 1, entries }))
         return true
@@ -688,22 +712,25 @@ window.__ModuleLoader__.load({
       '  border:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.18))}',
       '.dshud-hint{color:var(--dsw-alias-label-secondary,#9ca3af);font-size:11px;line-height:1.55}',
       '.dshud-list{display:flex;flex-direction:column;gap:4px}',
-      '.dshud-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;',
-      '  padding:8px 12px;border-radius:8px;text-align:left;width:100%;',
-      '  background:transparent;',
-      '  color:inherit;font:inherit;cursor:pointer}',
+      '.dshud-row{display:flex;gap:8px;align-items:flex-start;',
+      '  padding:8px 12px;border-radius:8px;width:100%;',
+      '  background:transparent;color:inherit}',
       '.dshud-row:hover{background:var(--dsw-alias-bg-layer-1,rgba(127,127,127,.08))}',
-      '.dshud-row:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#3b82f6);outline-offset:1px}',
-      '.dshud-row-main{min-width:0;display:flex;flex-direction:column;gap:4px}',
-      '.dshud-preview{font-weight:600;word-break:break-word;',
+      '.dshud-check{flex:0 0 auto;margin-top:2px;width:16px;height:16px;cursor:pointer;',
+      '  accent-color:var(--dsw-alias-brand-primary,#3b82f6)}',
+      '.dshud-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px;',
+      '  background:transparent;border:none;padding:0;margin:0;text-align:left;',
+      '  color:inherit;font:inherit;cursor:pointer;border-radius:8px}',
+      '.dshud-main:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#3b82f6);outline-offset:1px}',
+      '.dshud-preview{font-size:13px;font-weight:600;line-height:1.5;word-break:break-word;',
       '  overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}',
       '.dshud-meta{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:11px;',
-      '  color:var(--dsw-alias-label-secondary,#9ca3af)}',
+      '  color:var(--dsw-alias-label-secondary,#9ca3af);align-items:center}',
       '.dshud-tag{display:inline-flex;align-items:center;gap:4px}',
       '.dshud-dot{width:6px;height:6px;border-radius:50%;flex:0 0 auto;',
       '  background:var(--dsw-alias-state-warn-primary,#f59e0b)}',
       '.dshud-dot.orphan{background:var(--dsw-alias-label-secondary,#9ca3af)}',
-      '.dshud-acts{display:flex;gap:8px;flex:0 0 auto}',
+      '.dshud-acts{display:flex;gap:4px;flex:0 0 auto;align-items:center;margin-top:2px}',
       '.dshud-btn{padding:4px 8px;border-radius:7px;font-size:13px;cursor:pointer;',
       '  background:transparent;color:inherit;',
       '  border:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.28))}',
@@ -971,6 +998,47 @@ window.__ModuleLoader__.load({
         setExpandedId((cur) => (cur === item.key ? null : item.key))
       }, [])
 
+      // 多选批量删除（仅备份条目可勾选：活草稿本体是只读的，能删的只有备份记录；
+      // 删活草稿的备份等于放弃保护，所以不给勾）。
+      const [selectedKeys, setSelectedKeys] = useState(() => new Set())
+      const [batchArm, setBatchArm] = useState(false) // 「删除所选」两段式确认
+
+      const toggleSelect = useCallback((item) => {
+        setSelectedKeys((prev) => {
+          const next = new Set(prev)
+          if (next.has(item.key)) next.delete(item.key)
+          else next.add(item.key)
+          return next
+        })
+        setBatchArm(false)
+      }, [])
+
+      const selectedItems = items.filter((it) => it.source === 'backup' && selectedKeys.has(it.key))
+      const orphanBackupKeys = items
+        .filter((it) => it.source === 'backup' && !(catalog && catalog[String(it.sessionId)]))
+        .map((it) => it.key)
+
+      const selectOrphans = useCallback(() => {
+        setSelectedKeys(new Set(orphanBackupKeys))
+        setBatchArm(false)
+      }, [orphanBackupKeys])
+
+      const clearSelection = useCallback(() => {
+        setSelectedKeys(new Set())
+        setBatchArm(false)
+      }, [])
+
+      const onDeleteSelected = useCallback(() => {
+        if (!batchArm) { setBatchArm(true); return }
+        const ok = removeBackupEntries(selectedItems.map((it) => ({ sessionId: it.sessionId, text: it.text })))
+        setNote(ok
+          ? { kind: 'good', text: '已删除所选 ' + selectedItems.length + ' 条备份。' }
+          : { kind: 'bad', text: '批量删除失败。' })
+        setSelectedKeys(new Set())
+        setBatchArm(false)
+        refresh()
+      }, [batchArm, selectedItems, refresh])
+
       // 「仅看仍存在的草稿」：过滤掉只存在于备份里的历史条目
       const [query, setQuery] = useState('')
       const q = query.trim().toLowerCase()
@@ -1061,6 +1129,38 @@ window.__ModuleLoader__.load({
             ])
             : null,
 
+          selectedItems.length > 0
+            ? h('div', {
+              key: 'batch',
+              className: 'dshud-tip' + (batchArm ? ' bad' : ''),
+              style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' },
+            }, [
+              h('span', { key: 'cnt', style: { fontWeight: 700 } }, '已选 ' + selectedItems.length + ' 条备份'),
+              h('button', {
+                key: 'batch-del',
+                className: 'dshud-btn ghost' + (batchArm ? ' danger' : ''),
+                type: 'button',
+                onClick: onDeleteSelected,
+                title: batchArm ? '再点一次确认批量删除' : '删除所选备份记录（活草稿本体不受影响）',
+              }, batchArm ? '确认删除 ' + selectedItems.length + ' 条' : '删除所选'),
+              orphanBackupKeys.length > 0
+                ? h('button', {
+                  key: 'batch-orphan',
+                  className: 'dshud-btn ghost',
+                  type: 'button',
+                  onClick: selectOrphans,
+                  title: '勾选所有「目录里查不到」的备份条目',
+                }, '全选孤立（' + orphanBackupKeys.length + '）')
+                : null,
+              h('button', {
+                key: 'batch-cancel',
+                className: 'dshud-btn ghost',
+                type: 'button',
+                onClick: clearSelection,
+              }, '取消选择'),
+            ])
+            : null,
+
           backupOnlyCount > 0
             ? h('div', { key: 'bkinfo', className: 'dshud-hint' },
               backupOnlyCount + ' 条仅存于插件备份（DSH 切走会话时会清空源草稿），'
@@ -1115,13 +1215,26 @@ window.__ModuleLoader__.load({
 
               const expanded = expandedId === item.key
               const hasFull = item.text.length > PREVIEW_LIMIT
+              const checked = selectedKeys.has(item.key)
 
               return h('div', { key: item.key, className: 'dshud-row', role: 'group' }, [
+                // 勾选框只给备份条目：活草稿本体是只读的，能删的只有备份记录
+                fromBackup
+                  ? h('input', {
+                    key: 'check',
+                    className: 'dshud-check',
+                    type: 'checkbox',
+                    checked,
+                    'aria-label': '选择这条备份',
+                    onChange: () => { toggleSelect(item) },
+                    onClick: (e) => { e.stopPropagation() },
+                  })
+                  : null,
                 h('button', {
                   key: 'main',
                   type: 'button',
-                  className: 'dshud-row',
-                  style: { border: 'none', background: 'transparent', padding: 0, cursor: busy ? 'default' : 'pointer' },
+                  className: 'dshud-main',
+                  style: { cursor: busy ? 'default' : 'pointer' },
                   disabled: busy,
                   onClick: () => { onJump(item.sessionId) },
                   title: '切回会话 ' + item.sessionId,

@@ -169,6 +169,20 @@ check('全文展开已接入', /dshud-fulltext/.test(src) && /onToggleExpand/.te
 check('空态主按钮已接入（startSession）', /onNewSession/.test(src) && src.includes('ws.startSession()'))
 check('面板挂载停后台采集、卸载恢复', src.includes('stopWatcher()\n        refresh()')
   && /clearInterval\(t\)[\s\S]{0,200}startWatcher\(\)/.test(src))
+check('shortId 剥掉 session- 前缀（截图实锤 bug）', (() => {
+  const m = src.match(/function shortId\(id\) \{[\s\S]*?\n    \}/)
+  if (!m) return false
+  const fn = new Function('return (' + m[0].replace(/^function shortId\(id\) \{/, 'function (id) {') + ')')()
+  return fn('session-1d3935bc-01d1-4804-ac23-0a2b1d5d8e00') === '1d3935bc'
+    && fn('plain-id-value-x') === 'plain-id'
+})())
+check('批量删除 removeBackupEntries 已接入', /function removeBackupEntries\(/.test(src)
+  && /onDeleteSelected/.test(src))
+check('行结构三段式：勾选框仅备份条目 + dshud-main 主列', src.includes("className: 'dshud-check'")
+  && /fromBackup\s*\?\s*h\('input', \{[\s\S]*?dshud-check/.test(src)
+  && src.includes("className: 'dshud-main'"))
+check('批量操作条已接入（删除所选/全选孤立/取消）', /selectOrphans/.test(src)
+  && src.includes("'全选孤立（'") && src.includes("'取消选择'"))
 check('间距落在 4 的倍数刻度（8/12/16/24）', (() => {
   // margin 后不允许字母（排除 marginTop）；值在逗号/分号/花括号前截断
   const sp = [...src.matchAll(/(?:gap|padding|margin)(?![A-Za-z])[^:;{}]*:\s*([^;,{}]+)[;,}]/g)].map((m) => m[1])
