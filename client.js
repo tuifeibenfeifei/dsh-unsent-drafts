@@ -748,6 +748,10 @@ window.__ModuleLoader__.load({
       '.dshud-tip{padding:8px 12px;border-radius:8px;font-size:13px;line-height:1.55;',
       '  background:var(--dsw-alias-state-warn-primary,rgba(251,191,36,.12));',
       '  border:1px solid var(--dsw-alias-state-warn-primary,rgba(251,191,36,.35))}',
+      '.dshud-batch{padding:8px 12px;border-radius:8px;font-size:13px;line-height:1.55;',
+      '  display:flex;gap:8px;align-items:center;flex-wrap:wrap;',
+      '  background:var(--dsw-alias-bg-layer-1,rgba(127,127,127,.08))}',
+      '.dshud-batch.bad{background:var(--dsw-alias-state-error-primary,rgba(217,45,32,.12))}',
       '.dshud-tip.bad{background:var(--dsw-alias-state-error-primary,rgba(217,45,32,.1));',
       '  border-color:var(--dsw-alias-state-error-primary,rgba(217,45,32,.32))}',
       '.dshud-tip.good{background:var(--dsw-alias-state-success-primary,rgba(34,160,107,.1));',
@@ -1132,7 +1136,7 @@ window.__ModuleLoader__.load({
           selectedItems.length > 0
             ? h('div', {
               key: 'batch',
-              className: 'dshud-tip' + (batchArm ? ' bad' : ''),
+              className: 'dshud-batch' + (batchArm ? ' bad' : ''),
               style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' },
             }, [
               h('span', { key: 'cnt', style: { fontWeight: 700 } }, '已选 ' + selectedItems.length + ' 条备份'),
@@ -1161,10 +1165,29 @@ window.__ModuleLoader__.load({
             ])
             : null,
 
-          backupOnlyCount > 0
-            ? h('div', { key: 'bkinfo', className: 'dshud-hint' },
-              backupOnlyCount + ' 条仅存于插件备份（DSH 切走会话时会清空源草稿），'
-              + '文字请用「复制」取走。')
+          backupOnlyCount > 0 || backupTotal > 0
+            ? h('div', {
+              key: 'bkinfo',
+              className: 'dshud-batch',
+            }, [
+              h('div', { key: 'txt', className: 'dshud-hint', style: { flex: '1 1 auto' } },
+                backupOnlyCount > 0
+                  ? backupOnlyCount + ' 条仅存于插件备份（DSH 切走会话时会清空源草稿），'
+                    + '文字请用「复制」取走；勾选框可多选删除。'
+                  : '共 ' + backupTotal + ' 条草稿备份（勾选框可多选删除）。'),
+              h('button', {
+                key: 'clear-all',
+                className: 'dshud-btn ghost' + (confirming && confirming.clear ? ' danger' : ''),
+                type: 'button',
+                onClick: onClearBackupConfirmed,
+                title: confirming && confirming.clear
+                  ? '再点一次确认清空全部备份（不可恢复）'
+                  : '一键清空全部草稿备份记录（两段式确认，不可恢复）',
+                style: { flex: '0 0 auto' },
+              }, confirming && confirming.clear
+                ? '确认清空全部（' + backupTotal + ' 条）'
+                : '一键清空全部备份（' + backupTotal + ' 条）'),
+            ])
             : null,
 
           scanInfo.error
@@ -1282,27 +1305,10 @@ window.__ModuleLoader__.load({
             })),
 
           // 诊断按需渲染：默认不占首屏块数（规范：一屏内容块 ≤ 5–6）
+          // 「清空全部备份」已上移到备份提示行，诊断区不再重复放入口
           showDiag
             ? h('div', { key: 'diag', style: { display: 'flex', flexDirection: 'column', gap: '8px' } }, [
               h('pre', { key: 'd', className: 'dshud-diag' }, diagText),
-              backupTotal > 0
-                ? h('div', { key: 'cb', style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } }, [
-                  h('button', {
-                    key: 'cb-btn',
-                    className: 'dshud-btn ghost' + (confirming && confirming.clear ? ' danger' : ''),
-                    type: 'button',
-                    onClick: onClearBackupConfirmed,
-                    title: confirming && confirming.clear
-                      ? '再点一次确认清空（取消请点「诊断」收起再展开）'
-                      : '删除插件保存的全部草稿备份记录',
-                  }, confirming && confirming.clear
-                    ? '确认清空（' + backupTotal + ' 条，不可恢复）'
-                    : '清空草稿备份（' + backupTotal + ' 条）'),
-                  confirming && confirming.clear
-                    ? null
-                    : h('div', { key: 'cb-hint', className: 'dshud-hint' }, '清空后不可恢复。'),
-                ])
-                : null,
             ])
             : null,
         ]),

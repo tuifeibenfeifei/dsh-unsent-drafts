@@ -183,6 +183,10 @@ check('行结构三段式：勾选框仅备份条目 + dshud-main 主列', src.i
   && src.includes("className: 'dshud-main'"))
 check('批量操作条已接入（删除所选/全选孤立/取消）', /selectOrphans/.test(src)
   && src.includes("'全选孤立（'") && src.includes("'取消选择'"))
+check('批量操作条用中性底而非黄底（对比度反馈）', src.includes("className: 'dshud-batch'")
+  && !src.includes("'dshud-tip' + (batchArm"))
+check('一键清空全部备份已上移到明面、诊断区无重复入口', src.includes("'一键清空全部备份（'")
+  && !src.includes("key: 'cb-btn'"))
 check('间距落在 4 的倍数刻度（8/12/16/24）', (() => {
   // margin 后不允许字母（排除 marginTop）；值在逗号/分号/花括号前截断
   const sp = [...src.matchAll(/(?:gap|padding|margin)(?![A-Za-z])[^:;{}]*:\s*([^;,{}]+)[;,}]/g)].map((m) => m[1])
