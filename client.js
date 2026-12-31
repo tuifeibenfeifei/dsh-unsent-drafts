@@ -563,16 +563,12 @@ window.__ModuleLoader__.load({
 
       const s = svc('sessions')
       if (s && typeof s.retain === 'function') {
-        try {
-          // source 必填；controllerOperation 是宿主文档给出的合法来源值
-          const ref = s.retain(sessionId, { source: 'controllerOperation' })
-          try { if (ref && typeof ref.release === 'function') ref.release() } catch { /* 忽略 */ }
-          return { ok: true, via: 'sessions.retain（仅持有引用，可能未切换 UI）' }
-        } catch (e) {
-          attempts.push('retain: ' + errMsg(e))
-        }
+        // ⚠️ 不做 retain 兜底：retain 只持有引用、立即 release，不会切换任何 UI，
+        // 曾经在这里返回「ok: 已切回」是假成功（界面没动，提示却说我切了）。
+        // openSession 是唯一会真正选中会话的入口，失败就如实报失败。
+        attempts.push('openSession 失败；sessions.retain 只持有引用不切换 UI，不再作为兜底')
       } else {
-        attempts.push('sessions.retain 不存在')
+        attempts.push('uiWorkspace.openSession 不存在')
       }
 
       return { ok: false, reason: attempts.join('；') }
@@ -715,6 +711,9 @@ window.__ModuleLoader__.load({
       '.dshud-btn.ghost{border-color:transparent;color:var(--dsw-alias-label-secondary,#9ca3af)}',
       '.dshud-btn.ghost:hover{color:var(--dsw-alias-label-primary,inherit);',
       '  background:var(--dsw-alias-bg-layer-1,rgba(127,127,127,.08))}',
+      '.dshud-btn.ghost.danger{color:var(--dsw-alias-state-error-primary,#d92d20)}',
+      '.dshud-fulltext{white-space:pre-wrap;word-break:break-word;font-weight:400;',
+      '  max-height:40vh;overflow-y:auto;line-height:1.6}',
       '.dshud-btn:disabled{opacity:.55;cursor:default}',
       '.dshud-note{padding:4px 12px;font-size:11px;line-height:1.55;',
       '  color:var(--dsw-alias-label-secondary,#9ca3af)}',
@@ -876,7 +875,11 @@ window.__ModuleLoader__.load({
 
       // 首次 + 定时同步。storage 事件只跨标签页触发，同页面输入不触发，
       // 所以用轮询兜底；间隔放到 1.2s，够跟手又不至于拖累宿主。
+      // ⚠️ 面板打开期间停掉后台采集器（collectItems 内含 mergeIntoBackup，
+      // 面板的 1.2s 轮询已覆盖采集），避免两套定时器每秒各全量解析一次
+      // localStorage；面板关闭时在清理函数里恢复后台采集。
       useEffect(() => {
+        stopWatcher()
         refresh()
         const t = setInterval(refresh, SYNC_INTERVAL_MS)
         const onStorage = () => refresh()
@@ -884,6 +887,7 @@ window.__ModuleLoader__.load({
         return () => {
           clearInterval(t)
           try { window.removeEventListener('storage', onStorage) } catch { /* 忽略 */ }
+          startWatcher()
         }
       }, [refresh])
 
@@ -926,6 +930,46 @@ window.__ModuleLoader__.load({
           : { kind: 'bad', text: '删除失败。' })
         refresh()
       }, [refresh])
+
+      // 新建会话（空态主按钮）：startSession 无参调用继承当前/最近工作区，
+      // 且宿主会优先复用可复用的空白会话（inspect 确认的行为）
+      const onNewSession = useCallback(() => {
+        const ws = svc('uiWorkspace')
+        if (ws && typeof ws.startSession === 'function') {
+          try { ws.startSession() } catch (e) {
+            setNote({ kind: 'bad', text: '新建会话失败：' + errMsg(e) })
+          }
+        } else {
+          setNote({ kind: 'bad', text: '当前宿主没有 uiWorkspace.startSession，无法从这里新建会话。' })
+        }
+      }, [])
+
+      // 两段式删除确认：第一击亮出「确认」，第二击执行。
+      // 不用 window.confirm：Electron 原生弹窗会打断流，行内确认更轻。
+      const [confirming, setConfirming] = useState(null) // { clear?: true, id?: string }
+      const onRemoveOneConfirmed = useCallback((item) => {
+        const key = item.key
+        if (confirming && confirming.id === key) {
+          setConfirming(null)
+          onRemoveOne(item)
+        } else {
+          setConfirming({ id: key })
+        }
+      }, [confirming, onRemoveOne])
+      const onClearBackupConfirmed = useCallback(() => {
+        if (confirming && confirming.clear) {
+          setConfirming(null)
+          onClearBackup()
+        } else {
+          setConfirming({ clear: true })
+        }
+      }, [confirming, onClearBackup])
+
+      // 草稿全文展开：一次只展开一条（再点收起）
+      const [expandedId, setExpandedId] = useState(null)
+      const onToggleExpand = useCallback((item) => {
+        setExpandedId((cur) => (cur === item.key ? null : item.key))
+      }, [])
 
       // 「仅看仍存在的草稿」：过滤掉只存在于备份里的历史条目
       const [query, setQuery] = useState('')
@@ -1044,6 +1088,16 @@ window.__ModuleLoader__.load({
                   : onlyLive
                     ? '当前没有仍存在于 localStorage 的草稿。点「显示全部」可看备份里的历史记录。'
                     : '新建会话打几个字、不要发送，再切到别的会话，这里就会出现一条。'),
+              !q
+                ? h('button', {
+                  key: 'e3',
+                  className: 'dshud-btn',
+                  type: 'button',
+                  onClick: onNewSession,
+                  title: '新建一个会话开始输入（宿主会优先复用还没发过消息的空白会话）',
+                  style: { marginTop: '12px' },
+                }, '新建会话')
+                : null,
             ])
             : h('div', { key: 'list', className: 'dshud-list' }, visible.map((item) => {
               const info = catalog ? catalog[String(item.sessionId)] : undefined
@@ -1059,6 +1113,9 @@ window.__ModuleLoader__.load({
               if (orphan) meta.push('目录里查不到（孤立草稿）')
               if (fromBackup) meta.push('仅存于备份' + (item.savedAt ? '（' + relTime(item.savedAt) + '）' : ''))
 
+              const expanded = expandedId === item.key
+              const hasFull = item.text.length > PREVIEW_LIMIT
+
               return h('div', { key: item.key, className: 'dshud-row', role: 'group' }, [
                 h('button', {
                   key: 'main',
@@ -1069,7 +1126,9 @@ window.__ModuleLoader__.load({
                   onClick: () => { onJump(item.sessionId) },
                   title: '切回会话 ' + item.sessionId,
                 }, [
-                  h('span', { key: 'prev', className: 'dshud-preview' }, truncate(item.text, PREVIEW_LIMIT)),
+                  expanded
+                    ? h('div', { key: 'full', className: 'dshud-fulltext' }, item.text)
+                    : h('span', { key: 'prev', className: 'dshud-preview' }, truncate(item.text, PREVIEW_LIMIT)),
                   h('span', { key: 'meta', className: 'dshud-meta' }, [
                     h('span', { key: 'dot', className: 'dshud-dot' + (orphan ? ' orphan' : ''), 'aria-hidden': true }),
                     h('span', { key: 'title' }, title),
@@ -1078,6 +1137,15 @@ window.__ModuleLoader__.load({
                   ]),
                 ]),
                 h('div', { key: 'acts', className: 'dshud-acts' }, [
+                  hasFull
+                    ? h('button', {
+                      key: 'expand',
+                      className: 'dshud-btn ghost',
+                      type: 'button',
+                      onClick: () => { onToggleExpand(item) },
+                      title: expanded ? '收起，恢复预览' : '展开显示草稿全文',
+                    }, expanded ? '收起' : '全文')
+                    : null,
                   h('button', {
                     key: 'copy',
                     className: 'dshud-btn ghost',
@@ -1088,11 +1156,13 @@ window.__ModuleLoader__.load({
                   fromBackup
                     ? h('button', {
                       key: 'del',
-                      className: 'dshud-btn ghost',
+                      className: 'dshud-btn ghost' + (confirming && confirming.id === item.key ? ' danger' : ''),
                       type: 'button',
-                      onClick: () => { onRemoveOne(item) },
-                      title: '从备份中删除这一条',
-                    }, '删除')
+                      onClick: () => { onRemoveOneConfirmed(item) },
+                      title: confirming && confirming.id === item.key
+                        ? '再点一次确认删除（取消请点别处或刷新）'
+                        : '从备份中删除这一条',
+                    }, confirming && confirming.id === item.key ? '确认删除' : '删除')
                     : null,
                 ]),
               ])
@@ -1106,12 +1176,18 @@ window.__ModuleLoader__.load({
                 ? h('div', { key: 'cb', style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } }, [
                   h('button', {
                     key: 'cb-btn',
-                    className: 'dshud-btn',
+                    className: 'dshud-btn ghost' + (confirming && confirming.clear ? ' danger' : ''),
                     type: 'button',
-                    onClick: onClearBackup,
-                    title: '删除插件保存的全部草稿备份记录',
-                  }, '清空草稿备份（' + backupTotal + ' 条）'),
-                  h('div', { key: 'cb-hint', className: 'dshud-hint' }, '清空后不可恢复。'),
+                    onClick: onClearBackupConfirmed,
+                    title: confirming && confirming.clear
+                      ? '再点一次确认清空（取消请点「诊断」收起再展开）'
+                      : '删除插件保存的全部草稿备份记录',
+                  }, confirming && confirming.clear
+                    ? '确认清空（' + backupTotal + ' 条，不可恢复）'
+                    : '清空草稿备份（' + backupTotal + ' 条）'),
+                  confirming && confirming.clear
+                    ? null
+                    : h('div', { key: 'cb-hint', className: 'dshud-hint' }, '清空后不可恢复。'),
                 ])
                 : null,
             ])

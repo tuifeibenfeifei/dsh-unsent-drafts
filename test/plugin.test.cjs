@@ -163,6 +163,12 @@ check('字号只用 11/13/16/20 档（含内联样式）', (() => {
 check('主操作按钮已收敛：无 primary 类、行内无「跳回」按钮', !src.includes('dshud-btn.primary')
   && !src.includes("key: 'go'"))
 check('整行可点即跳回：主行 button 的 onClick 调 onJump', src.includes("onClick: () => { onJump(item.sessionId) }"))
+check('retain 假成功已移除：不再调用 s.retain', !/const ref = s\.retain\(/.test(src))
+check('两段式确认已接入（单条删除 + 清空备份）', /onRemoveOneConfirmed/.test(src) && /onClearBackupConfirmed/.test(src))
+check('全文展开已接入', /dshud-fulltext/.test(src) && /onToggleExpand/.test(src))
+check('空态主按钮已接入（startSession）', /onNewSession/.test(src) && src.includes('ws.startSession()'))
+check('面板挂载停后台采集、卸载恢复', src.includes('stopWatcher()\n        refresh()')
+  && /clearInterval\(t\)[\s\S]{0,200}startWatcher\(\)/.test(src))
 check('间距落在 4 的倍数刻度（8/12/16/24）', (() => {
   // margin 后不允许字母（排除 marginTop）；值在逗号/分号/花括号前截断
   const sp = [...src.matchAll(/(?:gap|padding|margin)(?![A-Za-z])[^:;{}]*:\s*([^;,{}]+)[;,}]/g)].map((m) => m[1])
