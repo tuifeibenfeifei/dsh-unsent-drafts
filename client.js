@@ -673,74 +673,74 @@ window.__ModuleLoader__.load({
     const PANEL_CSS = [
       // 外层撑满 + 内部滚动：面板内容比一屏高时必须能在面板里滚，
       // 否则底部内容被裁掉且滚轮不动（cost-tracker 早期踩过）。
-      '.dshud-root{display:flex;flex-direction:column;gap:14px;padding:18px 20px;',
+      '.dshud-root{display:flex;flex-direction:column;gap:16px;padding:16px 24px;',
       '  box-sizing:border-box;width:100%;height:100%;min-height:0;',
       '  overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;',
       '  scrollbar-gutter:stable;',
-      '  color:var(--dsw-alias-text-primary,inherit);font-size:13px;line-height:1.6}',
+      '  color:var(--dsw-alias-label-primary,inherit);font-size:13px;line-height:1.6}',
       '.dshud-root::-webkit-scrollbar{width:10px}',
       '.dshud-root::-webkit-scrollbar-track{background:transparent}',
-      '.dshud-root::-webkit-scrollbar-thumb{background:var(--dsw-alias-border-primary,rgba(127,127,127,.35));',
+      '.dshud-root::-webkit-scrollbar-thumb{background:var(--dsw-alias-border-l1,rgba(127,127,127,.35));',
       '  border-radius:6px;border:2px solid transparent;background-clip:content-box}',
-      '.dshud-inner{display:flex;flex-direction:column;gap:14px;width:100%;max-width:820px;',
+      '.dshud-inner{display:flex;flex-direction:column;gap:16px;width:100%;max-width:820px;',
       '  margin:0 auto;flex:0 0 auto}',
-      '.dshud-root h2{margin:0;font-size:16px;font-weight:700}',
-      '.dshud-root h3{margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.04em;',
-      '  color:var(--dsw-alias-text-secondary,#9ca3af);text-transform:uppercase}',
-      '.dshud-card{padding:14px 16px;border-radius:10px;',
+      '.dshud-root h2{margin:0;font-size:20px;font-weight:700;line-height:1.2}',
+      '.dshud-root h3{margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:.04em;',
+      '  color:var(--dsw-alias-label-secondary,#9ca3af);text-transform:uppercase}',
+      '.dshud-card{padding:16px;border-radius:10px;',
       '  background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.08));',
-      '  border:1px solid var(--dsw-alias-border-primary,rgba(127,127,127,.18))}',
-      '.dshud-hint{color:var(--dsw-alias-text-secondary,#9ca3af);font-size:12px;line-height:1.55}',
+      '  border:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.18))}',
+      '.dshud-hint{color:var(--dsw-alias-label-secondary,#9ca3af);font-size:11px;line-height:1.55}',
       '.dshud-list{display:flex;flex-direction:column;gap:8px}',
-      '.dshud-row{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;',
-      '  padding:10px 12px;border-radius:8px;text-align:left;width:100%;',
+      '.dshud-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;',
+      '  padding:8px 12px;border-radius:8px;text-align:left;width:100%;',
       '  background:var(--dsw-alias-bg-layer-1,rgba(127,127,127,.05));',
-      '  border:1px solid var(--dsw-alias-border-primary,rgba(127,127,127,.14));',
+      '  border:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.14));',
       '  color:inherit;font:inherit;cursor:pointer}',
       '.dshud-row:hover{background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.1));',
-      '  border-color:var(--dsw-alias-border-strong,rgba(127,127,127,.3))}',
-      '.dshud-row:focus-visible{outline:2px solid var(--dsw-alias-state-info-primary,#3b82f6);outline-offset:1px}',
-      '.dshud-row-main{min-width:0;display:flex;flex-direction:column;gap:3px}',
+      '  border-color:var(--dsw-alias-border-l2,rgba(127,127,127,.3))}',
+      '.dshud-row:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#3b82f6);outline-offset:1px}',
+      '.dshud-row-main{min-width:0;display:flex;flex-direction:column;gap:4px}',
       '.dshud-preview{font-weight:600;word-break:break-word;',
       '  overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}',
-      '.dshud-meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11.5px;',
-      '  color:var(--dsw-alias-text-secondary,#9ca3af)}',
+      '.dshud-meta{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:11px;',
+      '  color:var(--dsw-alias-label-secondary,#9ca3af)}',
       '.dshud-tag{display:inline-flex;align-items:center;gap:4px}',
       '.dshud-dot{width:6px;height:6px;border-radius:50%;flex:0 0 auto;',
-      '  background:var(--dsw-alias-state-warning-primary,#f59e0b)}',
-      '.dshud-dot.orphan{background:var(--dsw-alias-text-secondary,#9ca3af)}',
-      '.dshud-acts{display:flex;gap:6px;flex:0 0 auto}',
-      '.dshud-btn{padding:5px 10px;border-radius:7px;font-size:12px;cursor:pointer;',
+      '  background:var(--dsw-alias-state-warn-primary,#f59e0b)}',
+      '.dshud-dot.orphan{background:var(--dsw-alias-label-secondary,#9ca3af)}',
+      '.dshud-acts{display:flex;gap:8px;flex:0 0 auto}',
+      '.dshud-btn{padding:4px 8px;border-radius:7px;font-size:13px;cursor:pointer;',
       '  background:transparent;color:inherit;',
-      '  border:1px solid var(--dsw-alias-border-primary,rgba(127,127,127,.28))}',
+      '  border:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.28))}',
       '.dshud-btn:hover{background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.12))}',
-      '.dshud-btn.primary{background:var(--dsw-alias-state-info-primary,#3b82f6);',
-      '  border-color:transparent;color:#fff}',
+      '.dshud-btn.primary{background:var(--dsw-alias-brand-primary,#3b82f6);',
+      '  border-color:transparent;color:var(--dsw-alias-label-primary,#fff)}',
       '.dshud-btn.primary:hover{filter:brightness(1.08)}',
       '.dshud-btn:disabled{opacity:.55;cursor:default}',
-      '.dshud-tip{padding:8px 10px;border-radius:8px;font-size:12px;line-height:1.55;',
-      '  background:var(--dsw-alias-state-warning-primary,rgba(251,191,36,.12));',
-      '  border:1px solid var(--dsw-alias-state-warning-primary,rgba(251,191,36,.35))}',
+      '.dshud-tip{padding:8px 12px;border-radius:8px;font-size:13px;line-height:1.55;',
+      '  background:var(--dsw-alias-state-warn-primary,rgba(251,191,36,.12));',
+      '  border:1px solid var(--dsw-alias-state-warn-primary,rgba(251,191,36,.35))}',
       '.dshud-tip.bad{background:var(--dsw-alias-state-error-primary,rgba(217,45,32,.1));',
       '  border-color:var(--dsw-alias-state-error-primary,rgba(217,45,32,.32))}',
       '.dshud-tip.good{background:var(--dsw-alias-state-success-primary,rgba(34,160,107,.1));',
       '  border-color:var(--dsw-alias-state-success-primary,rgba(34,160,107,.3))}',
-      '.dshud-empty{padding:26px 12px;text-align:center;border-radius:10px;',
-      '  border:1px dashed var(--dsw-alias-border-primary,rgba(127,127,127,.28));',
-      '  color:var(--dsw-alias-text-secondary,#9ca3af)}',
-      '.dshud-input{width:100%;padding:7px 10px;border-radius:8px;font:inherit;font-size:12.5px;',
+      '.dshud-empty{padding:24px 16px;text-align:center;border-radius:10px;',
+      '  border:1px dashed var(--dsw-alias-border-l1,rgba(127,127,127,.28));',
+      '  color:var(--dsw-alias-label-secondary,#9ca3af)}',
+      '.dshud-input{width:100%;padding:8px 12px;border-radius:8px;font:inherit;font-size:13px;',
       '  box-sizing:border-box;color:inherit;',
       '  background:var(--dsw-alias-bg-layer-1,rgba(127,127,127,.05));',
-      '  border:1px solid var(--dsw-alias-border-primary,rgba(127,127,127,.2))}',
-      '.dshud-input:focus{outline:2px solid var(--dsw-alias-state-info-primary,#3b82f6);outline-offset:1px;',
+      '  border:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.2))}',
+      '.dshud-input:focus{outline:2px solid var(--dsw-alias-brand-primary,#3b82f6);outline-offset:1px;',
       '  border-color:transparent}',
-      '.dshud-input::placeholder{color:var(--dsw-alias-text-tertiary,#6b7280)}',
-      '.dshud-diag{margin:0;padding:10px 12px;border-radius:8px;overflow-x:auto;',
+      '.dshud-input::placeholder{color:var(--dsw-alias-label-secondary,#6b7280)}',
+      '.dshud-diag{margin:0;padding:8px 12px;border-radius:8px;overflow-x:auto;',
       '  background:var(--dsw-alias-bg-layer-1,rgba(127,127,127,.05));',
-      '  border:1px solid var(--dsw-alias-border-primary,rgba(127,127,127,.14));',
-      '  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;',
+      '  border:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.14));',
+      '  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;',
       '  line-height:1.5;white-space:pre-wrap;word-break:break-all;',
-      '  color:var(--dsw-alias-text-secondary,#9ca3af)}',
+      '  color:var(--dsw-alias-label-secondary,#9ca3af)}',
     ].join('')
 
     let cssMounted = false
@@ -815,13 +815,13 @@ window.__ModuleLoader__.load({
           ].join('\n')
           return React.createElement('div', {
             className: 'dshud-root',
-            style: { padding: '18px 20px' },
+            style: { padding: '16px 24px' },
           }, [
-            React.createElement('h2', { key: 't', style: { margin: '0 0 10px', fontSize: '16px' } }, '未发送草稿'),
+            React.createElement('h2', { key: 't', style: { margin: '0 0 8px', fontSize: '20px', lineHeight: 1.2 } }, '未发送草稿'),
             React.createElement('pre', {
               key: 'e',
               className: 'dshud-diag',
-              style: { whiteSpace: 'pre-wrap', color: '#d92d20' },
+              style: { whiteSpace: 'pre-wrap', color: 'var(--dsw-alias-state-error-primary,#d92d20)' },
             }, text),
           ])
         }
@@ -962,12 +962,13 @@ window.__ModuleLoader__.load({
         '会话目录：' + (catalog === null ? '未取到（将只显示 sessionId）' : '已取到 ' + Object.keys(catalog).length + ' 个会话'),
         '切会话 API：uiWorkspace.openSession=' + (svc('uiWorkspace') && typeof svc('uiWorkspace').openSession === 'function' ? '有' : '无')
           + '，sessions.retain=' + (svc('sessions') && typeof svc('sessions').retain === 'function' ? '有' : '无'),
+        '备份键名：' + BACKUP_KEY,
         '默认提示前缀：' + HINT_PREFIX,
       ].join('\n')
 
       return h('div', { className: 'dshud-root' }, [
         h('div', { key: 'inner', className: 'dshud-inner' }, [
-          h('div', { key: 'head', style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' } }, [
+          h('div', { key: 'head', style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' } }, [
             h('h2', { key: 't' }, '未发送草稿'),
             h('div', { key: 'tools', className: 'dshud-acts' }, [
               backupOnlyCount > 0
@@ -985,6 +986,13 @@ window.__ModuleLoader__.load({
                 type: 'button',
                 onClick: refresh,
               }, '刷新'),
+              h('button', {
+                key: 'diag-toggle',
+                className: 'dshud-btn',
+                type: 'button',
+                onClick: () => setShowDiag((v) => !v),
+                title: '显示插件实际看到的数据：扫描统计、备份量、API 可用性',
+              }, showDiag ? '收起诊断' : '诊断'),
             ]),
           ]),
 
@@ -1094,34 +1102,24 @@ window.__ModuleLoader__.load({
               ])
             })),
 
-          h('div', { key: 'diagbox', className: 'dshud-card' }, [
-            h('button', {
-              key: 'toggle',
-              className: 'dshud-btn',
-              type: 'button',
-              onClick: () => setShowDiag((v) => !v),
-            }, showDiag ? '收起诊断' : '展开诊断'),
-            showDiag
-              ? h('pre', { key: 'd', className: 'dshud-diag', style: { marginTop: '8px' } }, diagText)
-              : null,
-            h('div', { key: 'dn', className: 'dshud-hint', style: { marginTop: '8px' } },
-              '诊断区显示本插件实际看到了什么：扫到多少个键、命中的前缀、'
-              + '会话目录是否取到、切会话 API 是否存在。跳转失败时先看这里。'),
-            backupTotal > 0
-              ? h('div', { key: 'cb', style: { marginTop: '10px' } }, [
-                h('button', {
-                  key: 'cb-btn',
-                  className: 'dshud-btn',
-                  type: 'button',
-                  onClick: onClearBackup,
-                  title: '删除插件保存的全部草稿备份记录',
-                }, '清空草稿备份（' + backupTotal + ' 条）'),
-                h('div', { key: 'cb-hint', className: 'dshud-hint', style: { marginTop: '6px' } },
-                  '备份是插件存在自己键（' + BACKUP_KEY + '）下的历史副本，'
-                  + '用于找回被 DSH 清空的草稿。清空后不可恢复。'),
-              ])
-              : null,
-          ]),
+          // 诊断按需渲染：默认不占首屏块数（规范：一屏内容块 ≤ 5–6）
+          showDiag
+            ? h('div', { key: 'diag', style: { display: 'flex', flexDirection: 'column', gap: '8px' } }, [
+              h('pre', { key: 'd', className: 'dshud-diag' }, diagText),
+              backupTotal > 0
+                ? h('div', { key: 'cb', style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } }, [
+                  h('button', {
+                    key: 'cb-btn',
+                    className: 'dshud-btn',
+                    type: 'button',
+                    onClick: onClearBackup,
+                    title: '删除插件保存的全部草稿备份记录',
+                  }, '清空草稿备份（' + backupTotal + ' 条）'),
+                  h('div', { key: 'cb-hint', className: 'dshud-hint' }, '清空后不可恢复。'),
+                ])
+                : null,
+            ])
+            : null,
         ]),
       ])
     }

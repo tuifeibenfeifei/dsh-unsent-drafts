@@ -202,6 +202,13 @@ dsh-unsent-drafts/
 
 ## 版本
 
+- **1.1.2** — UI 合规修复（对照前端设计规范逐条整改）：
+  主题 token 名全面重映射（22 处 `text-*`/`border-primary`/`state-warning`/`state-info`
+  均为失效名，实际是 `label-*`/`border-l1/l2`/`state-warn`/`brand-primary`——此前全部
+  在走 rgba fallback，亮暗主题切换对这些元素不生效）；`#fff`/`#d92d20` 两处硬编码
+  色值改走 token 优先链；字号收敛到 11/13/20 档（标题 20px 与正文 13px 比 1.54）；
+  间距全部落到 4 的倍数刻度；诊断区改为头部「诊断」按钮按需渲染（首屏内容块
+  8 → ≤6）；新增合并回归测试 `test/plugin.test.cjs`（15 项断言，含 CSS 合规断言）
 - **1.0.0** — 首个版本：草稿扫描（前缀自适应 + 双格式兼容）、会话目录匹配、
   跳转尝试链、复制兜底、诊断区
 - **1.0.1** — 修复面板永远为空：改用 `length`/`key(i)` 枚举 localStorage；

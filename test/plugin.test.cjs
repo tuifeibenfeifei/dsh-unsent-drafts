@@ -1,0 +1,175 @@
+// dsh-unsent-drafts 回归测试（合并版）
+// 覆盖：模块加载/apply、草稿解析、键枚举、备份合并、CSS 合规断言
+// 运行：node test/plugin.test.js  （需 node >= 18）
+'use strict'
+const fs = require('fs')
+const vm = require('vm')
+const path = require('path')
+
+const ROOT = path.join(__dirname, '..')
+let ok = true
+let n = 0
+function check(name, cond, extra) {
+  n++
+  console.log((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : '  ' + JSON.stringify(extra === undefined ? '' : extra)))
+  if (!cond) ok = false
+}
+
+// ---------- 1) 模块加载 + apply（模拟 DSH ModuleLoader 与 Cordis Proxy ctx）----------
+const src = fs.readFileSync(path.join(ROOT, 'client.js'), 'utf8')
+let captured = null
+const lsData = new Map([
+  ['dsh.conversation.session-a', JSON.stringify({ draft: { text: '你好', references: [] }, view: null })],
+  ['dsh.sessions.current', JSON.stringify({ sessionId: 'session-a' })],
+])
+const sandbox = {
+  window: {
+    __ModuleLoader__: { load(m) { captured = m } },
+    localStorage: {
+      get length() { return lsData.size },
+      key: (i) => [...lsData.keys()][i] ?? null,
+      getItem: (k) => lsData.get(k) ?? null,
+      setItem: (k, v) => lsData.set(k, String(v)),
+      removeItem: (k) => lsData.delete(k),
+    },
+    addEventListener() {}, removeEventListener() {},
+  },
+  document: { getElementById: () => null, createElement: () => ({ style: {}, setAttribute() {}, appendChild() {} }), head: { appendChild() {} } },
+  console, navigator: {}, location: { origin: 'test://x' },
+  AbortController, setTimeout, clearInterval, setInterval: () => 0,
+}
+vm.createContext(sandbox)
+try { vm.runInContext(src, sandbox, { filename: 'client.js' }); check('client.js 可编译并注册到 ModuleLoader', !!captured) }
+catch (e) { check('client.js 可编译并注册到 ModuleLoader', false, e.message) }
+
+const fakeReact = {
+  createElement: () => ({}),
+  Component: class { constructor(p) { this.props = p; this.state = {} } },
+  useState: (v) => [typeof v === 'function' ? v() : v, () => {}],
+  useEffect: () => {},
+  useCallback: (f) => f,
+}
+const INJECTED = new Set(['slots', 'locale', 'sessions', 'uiWorkspace', 'layout'])
+const services = {
+  sessions: { list: { getSnapshot: () => ({ byId: { 'session-a': { id: 'session-a', displayTitle: '测试会话', blank: true, running: false } } }) }, search: async () => ({ items: [] }) },
+  uiWorkspace: { openSession() {}, startSession() {} },
+  layout: { selectPanel() {} },
+}
+const ctxProxy = new Proxy({}, {
+  get(_t, prop) {
+    if (prop === 'get') return (name) => services[name]
+    if (prop === 'effect') return (fn) => { fn(); return () => {} }
+    if (prop === 'locale') return { register: () => () => {} }
+    if (prop === 'slots') return {
+      inject: (_n, fn) => { fn(); return () => {} },
+      register: () => () => {},
+    }
+    if (INJECTED.has(prop)) return services[prop]
+    if (prop in services) throw new Error(`cannot get property "${String(prop)}" without inject`)
+    return undefined
+  },
+})
+let mod = null
+const registered = []
+try {
+  mod = captured.factory((name) => { if (name === 'react') return fakeReact; throw new Error('unexpected require ' + name) })
+  // register 捕获
+  const origSlots = ctxProxy.slots
+  const capCtx = new Proxy({ ...ctxProxy }, {
+    get(_t, prop) {
+      if (prop === 'slots') return {
+        inject: origSlots.inject,
+        register: (opts, comp) => { registered.push(opts); return () => {} },
+      }
+      return ctxProxy[prop]
+    },
+  })
+  mod.apply(capCtx)
+  check('apply 在 Cordis Proxy 语义下不抛', true)
+} catch (e) { check('apply 在 Cordis Proxy 语义下不抛', false, e.message) }
+check('inject 声明完整（slots/locale/sessions/uiWorkspace/layout）',
+  ['slots', 'locale', 'sessions', 'uiWorkspace', 'layout'].every((x) => mod.inject.includes(x)), mod.inject)
+check('注册了 main 面板 + sidebar 行', registered.some((r) => r.name === 'main' && r.key === 'unsent-drafts')
+  && registered.some((r) => r.id === 'unsent-drafts'), registered)
+
+// ---------- 2) 草稿解析（真实磁盘记录格式）----------
+const real = '{"draft":{"text":"dsh web authentication required; reopen the URL printed by dsh web.\\nliu\'lan\'qi","references":[]},"view":null,"viewRequest":null}'
+const core = src.slice(src.indexOf('const PANEL_ID'), src.indexOf('// ------------------------------------------------------------------\n    // 注册'))
+const lsStore = new Map()
+const api = new Function('lsStore', `
+  const React = { createElement() {}, Component: function () {} }
+  const window = { localStorage: {
+    get length() { return lsStore.size },
+    key: (i) => [...lsStore.keys()][i] ?? null,
+    getItem: (k) => lsStore.has(k) ? lsStore.get(k) : null,
+    setItem: (k, v) => lsStore.set(k, String(v)),
+    removeItem: (k) => lsStore.delete(k),
+  } }
+  const setInterval = () => 0; const clearInterval = () => {}
+  ${core}
+  return { parseStoredDraft, enumerateKeys, mergeIntoBackup, readBackup, collectItems, relTime, removeBackupEntry }
+`)(lsStore)
+const pd = api.parseStoredDraft(JSON.parse(real))
+check('真实草稿格式解析（结构化 draft.text）', pd && pd.text.startsWith('dsh web authentication'), pd)
+check('空文本不算草稿', api.parseStoredDraft({ draft: { text: '  ', references: [] } }) === null)
+check('纯字符串旧格式兼容', api.parseStoredDraft({ draft: 'abc' }).text === 'abc')
+
+// ---------- 3) 键枚举（Object.keys 返回空的 Chromium 行为）----------
+const proxyLS = new Proxy({}, {
+  ownKeys: () => [],
+  getOwnPropertyDescriptor: () => undefined,
+  get(_t, k) {
+    if (k === 'length') return 2
+    if (k === 'key') return (i) => ['k1', 'k2'][i] ?? null
+    if (k === 'getItem') return () => null
+    return undefined
+  },
+})
+check('Object.keys 为空时仍枚举到键', api.enumerateKeys(proxyLS).length === 2)
+
+// ---------- 4) 备份合并 ----------
+api.mergeIntoBackup([{ sessionId: 's1', text: 'v1', refCount: 0 }])
+api.mergeIntoBackup([{ sessionId: 's1', text: 'v2', refCount: 0 }])
+const b = api.readBackup().filter((e) => e.sessionId === 's1')
+check('备份同会话多版本保留且按 seq 定序', b.length === 2 && b[0].text === 'v2', b.map((e) => e.text))
+api.mergeIntoBackup([{ sessionId: 's1', text: 'v2', refCount: 0 }])
+check('相同文本去重', api.readBackup().filter((e) => e.sessionId === 's1').length === 2)
+check('relTime 相对时间', api.relTime(Date.now()) === '刚刚' && api.relTime(Date.now() - 5 * 60000) === '5 分钟前')
+
+// ---------- 5) CSS 合规断言（前端规范硬规则 7）----------
+const hexBad = []
+src.split('\n').forEach((l, i) => {
+  const m = l.match(/#[0-9a-fA-F]{3,8}\b/g)
+  if (!m) return
+  for (const c of m) {
+    const idx = l.indexOf(c)
+    const isFallback = /var\(\s*--dsw-alias-[^)]*$/.test(l.slice(Math.max(0, idx - 60), idx))
+    if (!isFallback) hexBad.push('L' + (i + 1) + ' ' + c)
+  }
+})
+check('无非 fallback 硬编码色值（规范硬规则 7）', hexBad.length === 0, hexBad)
+const staleTok = src.match(/--dsw-alias-(text-primary|text-secondary|text-tertiary|border-primary|border-strong|state-warning-primary|state-info-primary)/g) || []
+check('无失效 token 名（对照 Theme.listTokens）', staleTok.length === 0, [...new Set(staleTok)])
+check('字号只用 11/13/16/20 档', (() => {
+  const sizes = [...src.matchAll(/font-size:\s*([0-9.]+)px/g)].map((m) => m[1])
+  return sizes.every((s2) => ['11', '13', '16', '20'].includes(s2))
+})(), [...new Set([...src.matchAll(/font-size:\s*([0-9.]+)px/g)].map((m) => m[1]))])
+check('间距落在 4 的倍数刻度（8/12/16/24）', (() => {
+  const sp = [...src.matchAll(/(?:gap|padding|margin)[^:;{}]*:\s*([^;{}]+)[;}]/g)].map((m) => m[1])
+  const bad = []
+  for (const v of sp) {
+    for (const num of v.match(/\d+(?:\.\d+)?px/g) || []) {
+      const f = parseFloat(num)
+      if (f !== 0 && f !== 1 && f !== 2 && f % 4 !== 0) bad.push(num)
+    }
+  }
+  return bad.length === 0
+})(), (() => {
+  const sp = [...src.matchAll(/(?:gap|padding|margin)[^:;{}]*:\s*([^;{}]+)[;}]/g)].map((m) => m[1]).join(' | ')
+  const bad = []
+  for (const v of sp.split(' | ')) for (const num of v.match(/\d+(?:\.\d+)?px/g) || []) { const f = parseFloat(num); if (f !== 0 && f !== 1 && f !== 2 && f % 4 !== 0) bad.push(num) }
+  return [...new Set(bad)]
+})())
+
+console.log('\n' + n + ' checks, ' + (ok ? 'ALL PASS' : 'SOME FAILED'))
+process.exit(ok ? 0 : 1)
