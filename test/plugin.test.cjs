@@ -150,12 +150,22 @@ src.split('\n').forEach((l, i) => {
 check('无非 fallback 硬编码色值（规范硬规则 7）', hexBad.length === 0, hexBad)
 const staleTok = src.match(/--dsw-alias-(text-primary|text-secondary|text-tertiary|border-primary|border-strong|state-warning-primary|state-info-primary)/g) || []
 check('无失效 token 名（对照 Theme.listTokens）', staleTok.length === 0, [...new Set(staleTok)])
-check('字号只用 11/13/16/20 档', (() => {
-  const sizes = [...src.matchAll(/font-size:\s*([0-9.]+)px/g)].map((m) => m[1])
+check('字号只用 11/13/16/20 档（含内联样式）', (() => {
+  const sizes = [
+    ...src.matchAll(/font-size:\s*([0-9.]+)px/g).map((m) => m[1]),
+    ...src.matchAll(/fontSize:\s*'([0-9.]+)px'/g).map((m) => m[1]),
+  ]
   return sizes.every((s2) => ['11', '13', '16', '20'].includes(s2))
-})(), [...new Set([...src.matchAll(/font-size:\s*([0-9.]+)px/g)].map((m) => m[1]))])
+})(), [...new Set([
+  ...src.matchAll(/font-size:\s*([0-9.]+)px/g).map((m) => m[1]),
+  ...src.matchAll(/fontSize:\s*'([0-9.]+)px'/g).map((m) => m[1]),
+])])
+check('主操作按钮已收敛：无 primary 类、行内无「跳回」按钮', !src.includes('dshud-btn.primary')
+  && !src.includes("key: 'go'"))
+check('整行可点即跳回：主行 button 的 onClick 调 onJump', src.includes("onClick: () => { onJump(item.sessionId) }"))
 check('间距落在 4 的倍数刻度（8/12/16/24）', (() => {
-  const sp = [...src.matchAll(/(?:gap|padding|margin)[^:;{}]*:\s*([^;{}]+)[;}]/g)].map((m) => m[1])
+  // margin 后不允许字母（排除 marginTop）；值在逗号/分号/花括号前截断
+  const sp = [...src.matchAll(/(?:gap|padding|margin)(?![A-Za-z])[^:;{}]*:\s*([^;,{}]+)[;,}]/g)].map((m) => m[1])
   const bad = []
   for (const v of sp) {
     for (const num of v.match(/\d+(?:\.\d+)?px/g) || []) {
@@ -165,7 +175,7 @@ check('间距落在 4 的倍数刻度（8/12/16/24）', (() => {
   }
   return bad.length === 0
 })(), (() => {
-  const sp = [...src.matchAll(/(?:gap|padding|margin)[^:;{}]*:\s*([^;{}]+)[;}]/g)].map((m) => m[1]).join(' | ')
+  const sp = [...src.matchAll(/(?:gap|padding|margin)(?![A-Za-z])[^:;{}]*:\s*([^;,{}]+)[;,}]/g)].map((m) => m[1]).join(' | ')
   const bad = []
   for (const v of sp.split(' | ')) for (const num of v.match(/\d+(?:\.\d+)?px/g) || []) { const f = parseFloat(num); if (f !== 0 && f !== 1 && f !== 2 && f % 4 !== 0) bad.push(num) }
   return [...new Set(bad)]

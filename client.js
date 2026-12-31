@@ -691,14 +691,12 @@ window.__ModuleLoader__.load({
       '  background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.08));',
       '  border:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.18))}',
       '.dshud-hint{color:var(--dsw-alias-label-secondary,#9ca3af);font-size:11px;line-height:1.55}',
-      '.dshud-list{display:flex;flex-direction:column;gap:8px}',
+      '.dshud-list{display:flex;flex-direction:column;gap:4px}',
       '.dshud-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;',
       '  padding:8px 12px;border-radius:8px;text-align:left;width:100%;',
-      '  background:var(--dsw-alias-bg-layer-1,rgba(127,127,127,.05));',
-      '  border:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.14));',
+      '  background:transparent;',
       '  color:inherit;font:inherit;cursor:pointer}',
-      '.dshud-row:hover{background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.1));',
-      '  border-color:var(--dsw-alias-border-l2,rgba(127,127,127,.3))}',
+      '.dshud-row:hover{background:var(--dsw-alias-bg-layer-1,rgba(127,127,127,.08))}',
       '.dshud-row:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#3b82f6);outline-offset:1px}',
       '.dshud-row-main{min-width:0;display:flex;flex-direction:column;gap:4px}',
       '.dshud-preview{font-weight:600;word-break:break-word;',
@@ -714,10 +712,13 @@ window.__ModuleLoader__.load({
       '  background:transparent;color:inherit;',
       '  border:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.28))}',
       '.dshud-btn:hover{background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.12))}',
-      '.dshud-btn.primary{background:var(--dsw-alias-brand-primary,#3b82f6);',
-      '  border-color:transparent;color:var(--dsw-alias-label-primary,#fff)}',
-      '.dshud-btn.primary:hover{filter:brightness(1.08)}',
+      '.dshud-btn.ghost{border-color:transparent;color:var(--dsw-alias-label-secondary,#9ca3af)}',
+      '.dshud-btn.ghost:hover{color:var(--dsw-alias-label-primary,inherit);',
+      '  background:var(--dsw-alias-bg-layer-1,rgba(127,127,127,.08))}',
       '.dshud-btn:disabled{opacity:.55;cursor:default}',
+      '.dshud-note{padding:4px 12px;font-size:11px;line-height:1.55;',
+      '  color:var(--dsw-alias-label-secondary,#9ca3af)}',
+      '.dshud-note.bad{color:var(--dsw-alias-state-error-primary,#d92d20)}',
       '.dshud-tip{padding:8px 12px;border-radius:8px;font-size:13px;line-height:1.55;',
       '  background:var(--dsw-alias-state-warn-primary,rgba(251,191,36,.12));',
       '  border:1px solid var(--dsw-alias-state-warn-primary,rgba(251,191,36,.35))}',
@@ -971,15 +972,6 @@ window.__ModuleLoader__.load({
           h('div', { key: 'head', style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' } }, [
             h('h2', { key: 't' }, '未发送草稿'),
             h('div', { key: 'tools', className: 'dshud-acts' }, [
-              backupOnlyCount > 0
-                ? h('button', {
-                  key: 'filter',
-                  className: 'dshud-btn',
-                  type: 'button',
-                  onClick: () => setOnlyLive((v) => !v),
-                  title: '切换是否隐藏「仅存在于备份」的历史草稿',
-                }, onlyLive ? '显示全部' : '仅看现存')
-                : null,
               h('button', {
                 key: 'r',
                 className: 'dshud-btn',
@@ -1001,21 +993,33 @@ window.__ModuleLoader__.load({
             + '草稿会由 DSH 自动回填到输入框。'),
 
           items.length > 0
-            ? h('input', {
-              key: 'q',
-              className: 'dshud-input',
-              type: 'search',
-              value: query,
-              placeholder: '搜索草稿内容 / 标题 / 会话 ID…',
-              'aria-label': '搜索草稿',
-              onChange: (e) => setQuery(e && e.target ? e.target.value : ''),
-            })
+            ? h('div', { key: 'toolbar', style: { display: 'flex', gap: '8px', alignItems: 'center' } }, [
+              h('input', {
+                key: 'q',
+                className: 'dshud-input',
+                type: 'search',
+                value: query,
+                placeholder: '搜索草稿内容 / 标题 / 会话 ID…',
+                'aria-label': '搜索草稿',
+                style: { flex: '1 1 auto' },
+                onChange: (e) => setQuery(e && e.target ? e.target.value : ''),
+              }),
+              backupOnlyCount > 0
+                ? h('button', {
+                  key: 'filter',
+                  className: 'dshud-btn ghost',
+                  type: 'button',
+                  onClick: () => setOnlyLive((v) => !v),
+                  title: '切换是否隐藏「仅存在于备份」的历史草稿',
+                  style: { flex: '0 0 auto' },
+                }, onlyLive ? '显示全部' : '仅看现存')
+                : null,
+            ])
             : null,
 
           backupOnlyCount > 0
-            ? h('div', { key: 'bkinfo', className: 'dshud-tip' },
-              '其中 ' + backupOnlyCount + ' 条来自本插件的草稿备份——它们在 DSH 里已被清空'
-              + '（切换会话时 DSH 会搬走并清空源草稿），点击只能尝试跳回会话，'
+            ? h('div', { key: 'bkinfo', className: 'dshud-hint' },
+              backupOnlyCount + ' 条仅存于插件备份（DSH 切走会话时会清空源草稿），'
               + '文字请用「复制」取走。')
             : null,
 
@@ -1026,15 +1030,15 @@ window.__ModuleLoader__.load({
           note
             ? h('div', {
               key: 'note',
-              className: 'dshud-tip ' + (note.kind === 'bad' ? 'bad' : note.kind === 'good' ? 'good' : ''),
-            }, note.text)
+              className: 'dshud-note' + (note.kind === 'bad' ? ' bad' : ''),
+            }, (note.kind === 'bad' ? '✗ ' : '✓ ') + note.text)
             : null,
 
           visible.length === 0
             ? h('div', { key: 'empty', className: 'dshud-empty' }, [
               h('div', { key: 'e1', style: { fontWeight: 700 } },
                 q ? '没有匹配的草稿' : '没有未发送草稿'),
-              h('div', { key: 'e2', style: { marginTop: '4px', fontSize: '12px' } },
+              h('div', { key: 'e2', style: { marginTop: '4px', fontSize: '11px' } },
                 q
                   ? '试试换个关键词，或清空搜索框。'
                   : onlyLive
@@ -1076,23 +1080,15 @@ window.__ModuleLoader__.load({
                 h('div', { key: 'acts', className: 'dshud-acts' }, [
                   h('button', {
                     key: 'copy',
-                    className: 'dshud-btn',
+                    className: 'dshud-btn ghost',
                     type: 'button',
                     onClick: () => { onCopy(item) },
                     title: '复制草稿全文',
                   }, '复制'),
-                  h('button', {
-                    key: 'go',
-                    className: 'dshud-btn primary',
-                    type: 'button',
-                    disabled: busy,
-                    onClick: () => { onJump(item.sessionId) },
-                    title: '切回该会话',
-                  }, orphan ? '尝试跳回' : '跳回'),
                   fromBackup
                     ? h('button', {
                       key: 'del',
-                      className: 'dshud-btn',
+                      className: 'dshud-btn ghost',
                       type: 'button',
                       onClick: () => { onRemoveOne(item) },
                       title: '从备份中删除这一条',
