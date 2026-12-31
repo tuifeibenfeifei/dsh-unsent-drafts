@@ -107,7 +107,7 @@ const api = new Function('lsStore', `
   } }
   const setInterval = () => 0; const clearInterval = () => {}
   ${core}
-  return { parseStoredDraft, enumerateKeys, mergeIntoBackup, readBackup, collectItems, relTime, removeBackupEntry }
+  return { parseStoredDraft, enumerateKeys, mergeIntoBackup, readBackup, collectItems, relTime, removeBackupEntry, buildExportData }
 `)(lsStore)
 const pd = api.parseStoredDraft(JSON.parse(real))
 check('真实草稿格式解析（结构化 draft.text）', pd && pd.text.startsWith('dsh web authentication'), pd)
@@ -187,6 +187,26 @@ check('批量操作条用中性底而非黄底（对比度反馈）', src.includ
   && !src.includes("'dshud-tip' + (batchArm"))
 check('一键清空全部备份已上移到明面、诊断区无重复入口', src.includes("'一键清空全部备份（'")
   && !src.includes("key: 'cb-btn'"))
+check('备份导出已接入（buildExportData + 下载入口）', (() => {
+  const ls2 = new Map([['dsh.unsent-drafts.backup.v1', JSON.stringify({ version: 1, entries: [{ sessionId: 's9', text: '备份内容', refCount: 0, savedAt: 1, seq: 1 }] })]])
+  const api2 = new Function('lsStore', `
+    const React = { createElement() {}, Component: function () {} }
+    const window = { localStorage: {
+      get length() { return lsStore.size },
+      key: (i) => [...lsStore.keys()][i] ?? null,
+      getItem: (k) => lsStore.has(k) ? lsStore.get(k) : null,
+      setItem: (k, v) => lsStore.set(k, String(v)),
+      removeItem: (k) => lsStore.delete(k),
+    } }
+    const setInterval = () => 0; const clearInterval = () => {}
+    ${core}
+    return { buildExportData }
+  `)(ls2)
+  const d = api2.buildExportData()
+  return d && d.app === 'dsh-unsent-drafts' && d.backupEntries.length === 1
+    && d.backupEntries[0].text === '备份内容' && typeof d.exportedAt === 'string'
+})())
+check('导出按钮已接入面板', src.includes("'导出备份'") && /onExport/.test(src))
 check('间距落在 4 的倍数刻度（8/12/16/24）', (() => {
   // margin 后不允许字母（排除 marginTop）；值在逗号/分号/花括号前截断
   const sp = [...src.matchAll(/(?:gap|padding|margin)(?![A-Za-z])[^:;{}]*:\s*([^;,{}]+)[;,}]/g)].map((m) => m[1])

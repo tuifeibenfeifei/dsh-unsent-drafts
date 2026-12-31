@@ -358,6 +358,51 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * 组装导出数据（纯函数，便于测试）。
+     * 导出的是备份条目 + 实时草稿快照：备份是「历史副本」，实时是「当前仍在的」，
+     * 都属于使用者可能想落盘的内容。
+     */
+    function buildExportData() {
+      const scan = scanDrafts()
+      return {
+        app: 'dsh-unsent-drafts',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        liveCount: scan.items.length,
+        backupEntries: readBackup(),
+        liveDrafts: scan.items.map((it) => ({
+          sessionId: it.sessionId,
+          text: it.text,
+          refCount: it.refCount,
+          source: 'live',
+        })),
+      }
+    }
+
+    /**
+     * 触发浏览器下载（Blob + a[download]）。
+     * client 半身没有文件系统权限，落盘走浏览器下载是唯一路径。
+     */
+    function downloadExport() {
+      try {
+        const data = buildExportData()
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19)
+        a.href = url
+        a.download = 'dsh-unsent-drafts-' + stamp + '.json'
+        document.body.appendChild(a)
+        a.click()
+        document.body.removeChild(a)
+        setTimeout(() => { try { URL.revokeObjectURL(url) } catch { /* 忽略 */ } }, 2000)
+        return { ok: true, count: data.backupEntries.length + data.liveDrafts.length }
+      } catch (e) {
+        return { ok: false, reason: errMsg(e) }
+      }
+    }
+
+    /**
      * 常驻采集器。
      *
      * ⚠️ 这是备份功能能否生效的**关键**：如果只在面板打开时才扫描，
@@ -996,6 +1041,13 @@ window.__ModuleLoader__.load({
         }
       }, [confirming, onClearBackup])
 
+      const onExport = useCallback(() => {
+        const r = downloadExport()
+        setNote(r.ok
+          ? { kind: 'good', text: '已导出 ' + r.count + ' 条（实时草稿 + 备份）为 JSON，请到浏览器下载目录查看。' }
+          : { kind: 'bad', text: '导出失败：' + r.reason })
+      }, [])
+
       // 草稿全文展开：一次只展开一条（再点收起）
       const [expandedId, setExpandedId] = useState(null)
       const onToggleExpand = useCallback((item) => {
@@ -1175,6 +1227,14 @@ window.__ModuleLoader__.load({
                   ? backupOnlyCount + ' 条仅存于插件备份（DSH 切走会话时会清空源草稿），'
                     + '文字请用「复制」取走；勾选框可多选删除。'
                   : '共 ' + backupTotal + ' 条草稿备份（勾选框可多选删除）。'),
+              h('button', {
+                key: 'export',
+                className: 'dshud-btn ghost',
+                type: 'button',
+                onClick: onExport,
+                title: '把实时草稿与全部备份导出为 JSON 文件（下载到浏览器下载目录）',
+                style: { flex: '0 0 auto' },
+              }, '导出备份'),
               h('button', {
                 key: 'clear-all',
                 className: 'dshud-btn ghost' + (confirming && confirming.clear ? ' danger' : ''),
